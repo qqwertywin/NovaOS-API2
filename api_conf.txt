@@ -115,8 +115,8 @@ log_mark = "API 1.x (legacy)"
 status = implemented
 
 [tests]
-runner = test_sandbox.py
+runner = tests/test_sandbox.py
 env_var = NOVAOS_PATH
-cover = static, eval, tilemap, permissions, crash_isolation, windows, loader, bus
+cover = static, eval, tilemap, permissions, crash_isolation, windows, verifier, loader, bus
 headless = SDL_VIDEODRIVER=dummy
 status = implemented
