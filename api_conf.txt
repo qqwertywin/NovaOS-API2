@@ -1,0 +1,68 @@
+# NovaOS App API 2.0 Configuration &amp; Contract
+# Brand: Nova Vanta / qqwertywin
+# Runtime: OS 1.4 | Python + pygame | Ring 3 sandbox | no import os in core
+
+[meta]
+name = NovaOS App API
+version = 2.0
+os_version = 1.4
+legacy_compat = 1.x
+entrypoint = register(api)
+manifest_var = APP_INFO
+compat_aliases = store_get, AppBase, notify
+
+[display]
+logical_width = 960
+logical_height = 600
+fullscreen_mode = stretch
+coordinate_space = logical
+
+[sandbox]
+process_model = single_process
+heap_limit_kb = 64
+kernel_access = false
+cross_app_memory = false
+crash_code = E600
+verify_fail_code = E606
+watchdog = true
+enforce_event_limits = true
+enforce_gfx_limits = true
+forbidden_in_source = import os, import sys, import socket, eval, exec, open
+
+[permissions]
+allowed = notifications, store, filesystem.read, filesystem.write
+default_manifest = {"permissions": ["store", "notifications"], "api": (2, 0), "version": "1.0"}
+
+[api_core]
+App = start, update, draw, key, key_up, click, text_input
+AppBase = full_hooks
+Actor = x, y, w, h, color, speed | move, draw, hits, clamp
+Camera = follow(target), apply(g)
+Scene = add, spawn, remove, update, draw, follow
+UI = declarative_builder
+app = app(title, width=280, height=160, build=...)
+pack = pack(name, window, icon=None)
+held = held(name)
+
+[modules]
+input = held(name), pressed(name)
+audio = beep(freq=880, ms=80, volume=0.3), play(click|ok|err|notify), enabled()
+time = now(), ms(), delta(dt), fps()
+rand = float(), int(lo, hi)
+store = get, set, delete, clear, keys, flush
+files = list, read, write, append, exists, stat, delete, rename
+phys = body, tilemap, particles, tween, ease, lerp, overlap, inside, actor
+sprites = make(name, size, fn), frame(count, rate=8)
+ui = Button, TextField, ListView, Dialog, ContextMenu, DPad, Builder
+game = Actor, Camera, Scene, held, delta, overlap, inside
+sys = log, notify, screen, logical_size, clipboard_*, theme, emit, wrap_text, has_perm, can, capabilities, permissions, app_name, version, os_version, mem_limit, screenshot(label="shot")
+
+[gfx]
+hook = draw(g)
+methods = camera(x, y), fill(color), rect, circle, line, polygon, text, sprite, frame
+color_formats = #RRGGBB, #RRGGBBAA, (r, g, b)
+screenshot_path = app_data/&lt;app&gt;/files/&lt;label&gt;_&lt;unix&gt;.png
+canonical_screenshot_call = api["sys"]["screenshot"]("label")
+
+[shortcuts]
+aliases = delta, fps, overlap, held, pack, screen, logical_size, screenshot, now, ms
