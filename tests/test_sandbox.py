@@ -1,9 +1,9 @@
 """
-test_sandbox.py — проверка MiniOS на десктопе без окна и звука.
+test_sandbox.py — проверка NovaOS на десктопе без окна и звука.
 
 Запуск:
-    python3 test_sandbox.py                 # minios.txt рядом с тестом
-    MINIOS_PATH=/путь/minios.txt python3 test_sandbox.py
+    python3 test_sandbox.py                 # nova_os.py рядом с тестом
+    NOVAOS_PATH=/путь/nova_os.py python3 test_sandbox.py
 
 Тесты работают во временной папке (fs.json, apps/, kernel.log создаются там),
 реального экрана не открывают (SDL dummy).
@@ -19,16 +19,16 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 HERE = pathlib.Path(__file__).resolve().parent
-SRC_PATH = pathlib.Path(os.environ.get("MINIOS_PATH", HERE / "minios.txt"))
+SRC_PATH = pathlib.Path(os.environ.get("NOVAOS_PATH", HERE.parent / "nova_os.py"))
 
-NS = {"__name__": "minios_under_test"}
+NS = {"__name__": "novaos_under_test"}
 _STATE = {}
 
 
 def setUpModule():
     import pygame
     _STATE["cwd"] = os.getcwd()
-    _STATE["tmp"] = tempfile.mkdtemp(prefix="minios_test_")
+    _STATE["tmp"] = tempfile.mkdtemp(prefix="novaos_test_")
     os.chdir(_STATE["tmp"])
     src = SRC_PATH.read_text(encoding="utf-8")
     exec(compile(src, str(SRC_PATH), "exec"), NS)   # __main__-блок не запускается
