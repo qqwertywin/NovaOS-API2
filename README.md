@@ -10,7 +10,7 @@
    - `api_conf.txt` — спецификация App API 2.0
    - `test_app.txt` — пример приложения / тест-кейс (для загрузки скопируй в `apps/test_app.py`)
    - `system.txt` — системная документация и правила `ModuleVerifier`
-   - `nova_os.py` — ядро ОС (добавляется вручную)
+   - `nova_os.py` — ядро ОС
 3. Запуск тестов песочницы (на десктопе):
    ```bash
    SDL_VIDEODRIVER=dummy python3 tests/test_sandbox.py
