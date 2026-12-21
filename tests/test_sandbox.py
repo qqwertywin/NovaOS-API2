@@ -1,9 +1,9 @@
 """
-test_sandbox.py — проверка NovaOS на десктопе без окна и звука.
+test_sandbox.py — проверка MiniOS на десктопе без окна и звука.
 
 Запуск:
-    python3 test_sandbox.py                          # nova_os.py рядом с тестом
-    NOVAOS_PATH=/путь/nova_os.py python3 test_sandbox.py
+    python3 test_sandbox.py                 # minios.txt рядом с тестом
+    MINIOS_PATH=/путь/minios.txt python3 test_sandbox.py
 
 Тесты работают во временной папке (fs.json, apps/, kernel.log создаются там),
 реального экрана не открывают (SDL dummy).
@@ -19,19 +19,19 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 HERE = pathlib.Path(__file__).resolve().parent
-SRC_PATH = pathlib.Path(os.environ.get("NOVAOS_PATH", HERE / "nova_os.py"))
+SRC_PATH = pathlib.Path(os.environ.get("MINIOS_PATH", HERE / "minios.txt"))
 
-NS = {"__name__": "novaos_under_test"}
+NS = {"__name__": "minios_under_test"}
 _STATE = {}
 
 
 def setUpModule():
     import pygame
     _STATE["cwd"] = os.getcwd()
-    _STATE["tmp"] = tempfile.mkdtemp(prefix="novaos_test_")
+    _STATE["tmp"] = tempfile.mkdtemp(prefix="minios_test_")
     os.chdir(_STATE["tmp"])
     src = SRC_PATH.read_text(encoding="utf-8")
-    exec(compile(src, str(SRC_PATH), "exec"), NS)
+    exec(compile(src, str(SRC_PATH), "exec"), NS)   # __main__-блок не запускается
     pygame.init()
     pygame.display.set_mode((960, 600))
 
@@ -81,7 +81,7 @@ class TileTests(unittest.TestCase):
         m = NS["TileMap"](["#####", "#...#", "#####"], "#", 16)
         x, y, hx, hy = m.sweep(16, 16, 12, 12, 200, 0)
         self.assertTrue(hx)
-        self.assertLessEqual(x + 12, 64)
+        self.assertLessEqual(x + 12, 64)   # правый край касается стены, не проходит её
 
     def test_outside_map_is_wall(self):
         m = NS["TileMap"](["..", ".."], "#", 16)
@@ -162,13 +162,13 @@ class WindowTests(unittest.TestCase):
         kernel, fs, wm, kbd = make_env()
 
         class App(NS["AppWindow"]):
-            def draw(self, g):
+            def draw(self, g):          # пользовательский draw(g) — не должен ломать окно
                 pass
 
         w = App(kernel, wm, "t_app", "T", 320, 200, kbd=kbd)
         wm.add(w)
         font = pygame.font.Font(None, 22)
-        w.draw_window(pygame.display.get_surface(), font)
+        w.draw_window(pygame.display.get_surface(), font)   # не падает
         self.assertEqual(w.state, "running")
 
     def test_window_limit(self):
@@ -176,10 +176,50 @@ class WindowTests(unittest.TestCase):
         wm.max_windows = 2
         wins = [NS["Window"](wm, f"w{i}", 10, 10, 100, 100) for i in range(3)]
         for w in wins:
-            w.visible = False
+            w.visible = False      # скрытые окна, открываем через open_or_focus
         self.assertTrue(wm.open_or_focus(wins[0]))
         self.assertTrue(wm.open_or_focus(wins[1]))
         self.assertFalse(wm.open_or_focus(wins[2]))
+
+
+class VerifierTests(unittest.TestCase):
+    def _bad(self, src):
+        with self.assertRaises(NS["KernelError"]) as cm:
+            NS["verify_source"]("apps/t.py", src)
+        self.assertEqual(cm.exception.code, NS["ErrorCode"].E606)
+
+    def test_getattr_rejected(self):
+        self._bad("x = getattr(object, 'x')\n")
+
+    def test_dunder_class_rejected(self):
+        self._bad("y = ().__class__.__bases__\n")
+
+    def test_subclasses_chain_rejected(self):
+        self._bad("z = ().__class__.__base__.__subclasses__()\n")
+
+    def test_format_rejected(self):
+        self._bad("s = '{0.__class__}'.format(1)\n")
+
+    def test_import_rejected(self):
+        self._bad("import os\n")
+
+    def test_builtins_name_rejected(self):
+        self._bad("b = __builtins__\n")
+
+    def test_syntax_error_rejected(self):
+        self._bad("def (:\n")
+
+    def test_oversize_rejected(self):
+        self._bad("# " + "x" * (NS["VERIFY_MAX_SOURCE"] + 10) + "\n")
+
+    def test_ok_module_passes(self):
+        good = ("APP_INFO = {'api': (2, 0), 'permissions': []}\n"
+                "class A(object):\n"
+                "    def __init__(self):\n"
+                "        self.x = 1\n"
+                "def register(api):\n"
+                "    return {'name': 'A', 'window': None}\n")
+        self.assertTrue(NS["verify_source"]("apps/ok.py", good))
 
 
 class LoaderTests(unittest.TestCase):
@@ -202,6 +242,12 @@ class LoaderTests(unittest.TestCase):
                            "def register(api):\n    return None\n")
         kernel, fs, wm, kbd = make_env()
         self.assertIsNone(NS["AppRegistry"]().load_module("future.py", kernel, wm, fs, kbd))
+
+    def test_forbidden_module_not_executed(self):
+        self._write_module("evil", "(2, 0)",
+                           "def register(api):\n    x = getattr(api, 'k')\n    return None\n")
+        kernel, fs, wm, kbd = make_env()
+        self.assertIsNone(NS["AppRegistry"]().load_module("evil.py", kernel, wm, fs, kbd))
 
     def test_legacy_api_loads(self):
         self._write_module("oldapp", "(1, 2)",
