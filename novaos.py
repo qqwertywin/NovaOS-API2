@@ -1,4 +1,4 @@
-# ===== [ИМПОРТЫ] =====
+# ===== [ИМПОРТЫ] ======
 import sys
 import builtins
 import json
