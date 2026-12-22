@@ -1,0 +1,55 @@
+================================================================================
+  NovaOS — version.txt
+  Brand: Nova Vanta / qqwertywin
+  Repo: https://github.com/qqwertywin/NovaOS-API2
+================================================================================
+
+[current]
+product        = NovaOS (Python + pygame experimental branch)
+os_version     = 1.4
+api_version    = 2.0
+codename       = API2
+runtime        = CPython 3.x + pygame 2.6.x + numpy
+logical_res    = 960x600
+release_tag    = v1.4-api2
+brand          = Nova Vanta / NovaOS
+store_name     = NovaStore
+module_file    = novaos.py
+
+[features]
+- App API 2.0: App, Actor, Scene, Camera, UI builder и namespaces.
+- ModuleVerifier с AST-проверкой и SAFE_BUILTINS.
+- load_builtin для встроенных приложений:
+  files, calc, editor, help, settings, terminal, logviewer, novastore.
+- Hot-reload через NovaStore без полной перезагрузки.
+- Локализация RU / EN через tr() и UI_LANG.
+- Простое аудио: beep и presets для play.
+- Скриншоты в app_data/<app>/files/.
+- Fullscreen stretch и настройки экрана.
+- Legacy API 1.x на runtime 2.0.
+- Отсутствие import os в ядре; каталоги создаются через pathlib.
+
+[not_in_this_build]
+- net_http как сетевой Ring 3 stub.
+- Полные много-пользовательские профили.
+- Нативное ядро NovaOS на ASM / C / C++.
+
+[compatibility]
+api_1.x_modules = supported; journal entry: legacy
+api_need_gt_2.0 = rejected with E606
+disk_layout     = apps/, apps/index.json, apps/manifest.json,
+                  fs.json, boot.json, NovaStore/
+
+[changelog]
+1.4-api2  NovaOS / NovaStore branding; API 2.0; verifier;
+          builtins path; i18n; audio; screenshot; hot-reload; tests
+1.3       Fullscreen stretch; API helpers
+1.x       Early sandbox desktop baseline
+
+[docs]
+README.md
+docs/api_conf.txt
+docs/system.txt
+docs/version.txt
+
+Конец version.txt

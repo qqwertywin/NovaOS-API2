@@ -1,7 +1,7 @@
 # NovaOS App API 2.0 — configuration & contract
 # Brand: Nova Vanta / qqwertywin
 # Runtime: OS 1.4 | Python + pygame | Ring 3 sandbox | no import os in core
-# status: implemented | planned  (только то, что реально есть в сборке)
+# Status: implemented / planned
 
 [meta]
 name = NovaOS App API
@@ -10,7 +10,7 @@ os_version = 1.4
 legacy_compat = 1.x
 entrypoint = register(api)
 manifest_var = APP_INFO
-compat_aliases = store_get, AppBase, notify
+compat_aliases = store_get, AppBase, notify, random_int, file_list
 status = implemented
 
 [display]
@@ -18,90 +18,80 @@ logical_width = 960
 logical_height = 600
 fullscreen_mode = stretch
 coordinate_space = logical
+toggle = F11 | Settings | Start menu
 status = implemented
 
 [sandbox]
 process_model = single_process
-heap_limit_kb = 64            # Memory: объём данных через JSON/UTF-8, не память интерпретатора
-kernel_access = false         # модуль не получает kernel, wm, fs
-cross_app_memory = false      # у каждого приложения своя Memory
-crash_code = E600             # падение хука -> приложение аварийно завершено, ОС жива
-verify_fail_code = E606       # подпись/загрузка/API-версия не прошли
-watchdog = true               # предупреждение E603, прервать вызов нельзя
-enforce_event_limits = true   # 20 событий/с, очередь 200, sys.* только от ядра
-enforce_gfx_limits = true     # 3000 операций рисования за кадр
-safe_builtins = true          # exec() модулей с ограниченным набором builtins
+heap_limit_kb = 64
+kernel_access = false
+cross_app_memory = false
+crash_code = E600
+verify_fail_code = E606
+watchdog = true
+enforce_event_limits = true
+enforce_gfx_limits = true
+safe_builtins = true
 status = implemented
 
 [verifier]
-# ModuleVerifier: verify_source(path, src) — AST-проверка до exec
-forbidden_names = __import__, getattr, setattr, delattr, globals, locals, vars, dir, eval, exec, compile, open, breakpoint
-forbidden_names_prefix = __ (кроме имён, которые не используются)
-forbidden_attrs_prefix = __ (кроме __init__)
-forbidden_methods = format, format_map
-forbidden_imports = всё (import / from ... import)
-max_source_kb = 64
-on_fail = E606, модуль не выполняется
+# ModuleVerifier.check_source — AST before exec.
+# ModuleVerifier.check_entry — after register().
+forbidden_modules = os, sys, subprocess, socket, ctypes, importlib, threading, pickle, ...
+forbidden_calls = eval, exec, compile, __import__, open, input, breakpoint, globals, locals, vars, setattr, delattr
+forbidden_relative_import = true
+require_register = true
+max_source_chars = 120000
+on_fail = E606, module not loaded, OS continues
 status = implemented
 
 [permissions]
 allowed = notifications, store, filesystem.read, filesystem.write
-default_manifest = {"permissions": ["store", "notifications"], "api": (2, 0), "version": "1.0"}
-check_point = внутри каждого системного метода (need(perm)), не только в модуле
+check_point = need(perm) inside system methods
 denied_code = E602
 status = implemented
 
 [api_core]
-App = start, update, draw, key, key_up, click, text_input
+App = start, stop, update, draw, key, key_up, click, text_input, focus, blur
 AppBase = full_hooks
-Actor = x, y, w, h, color, speed | move, draw, hits, clamp
-Camera = follow(target), apply(g)
-Scene = add, spawn, remove, update, draw, follow
-UI = declarative_builder
-app = app(title, width=280, height=160, build=...)
+Actor = move, draw, hits, clamp | x, y, w, h, color, speed
+Camera = follow(target, lerp_t), apply(g)
+Scene = add, spawn, remove, clear, update, draw, follow
+UI = UI() builder | text, button, field, space, build
+app = app(title, build=..., width, height, icon)
 pack = pack(name, window, icon=None)
-held = held(name)
+held = held("left"|"right"|"up"|"down"|"space"|...)
 status = implemented
 
 [hooks_window]
-# хуки окна (AppBase): вызываются ядром через guard-обёртку safe_call
-on_open = implemented
-on_close = implemented
-on_minimize = implemented
-on_restore = implemented
-on_focus = implemented
-on_blur = implemented
-on_update = dt, implemented
-draw_content = implemented
-on_click = implemented
-on_text = implemented
-on_key = enter, backspace, left, right, up, down, space, implemented
-on_key_up = implemented
-mouse_down / mouse_move / mouse_up = implemented
+on_open, on_close, on_minimize, on_restore, on_focus, on_blur = implemented
+on_update = dt
+draw_content / draw(g) = implemented
+on_click, on_text, on_key, on_key_up = implemented
 status = implemented
 
 [modules]
-input = held(name), pressed(name)
-audio = beep(freq=880, ms=80, volume=0.3), play(click|ok|err|notify), enabled()
-time = now(), ms(), delta(dt), fps()
-rand = float(), int(lo, hi)
-store = get, set, delete, clear, keys, flush              # permission: store
-files = list, read, write, append, exists, stat, delete, rename   # permission: filesystem.*
+input = held, pressed
+audio = beep(freq, ms, volume), play(click|ok|err|notify), enabled()
+time = now, ms, delta, fps
+rand = float, int
+store = get, set, delete, clear, keys, flush
+files = list, read, write, append, exists, stat, delete, rename
 phys = body, tilemap, particles, tween, ease, lerp, overlap, inside, actor
-sprites = make(name, size, fn), frame(count, rate=8)
+sprites = make, frame
 ui = Button, TextField, ListView, Dialog, ContextMenu, DPad, Builder
 game = Actor, Camera, Scene, held, delta, overlap, inside
-sys = log, notify, screen, logical_size, clipboard_get, clipboard_set, theme, emit,
-      wrap_text, icon_size, has_perm, can, capabilities, permissions, app_name,
-      version, os_version, mem_limit, screenshot(label="shot")
+sys = log, notify, screen, logical_size, clipboard_get, clipboard_set,
+      theme, emit, wrap_text, icon_size, has_perm, can, capabilities,
+      permissions, app_name, version, os_version, mem_limit, screenshot
 status = implemented
 
 [gfx]
-hook = draw(g)               # хук приложения; системный draw окна называется draw_window
-methods = camera(x, y), fill(color), rect, circle, line, polygon, text, sprite, frame, sprite_size
-color_formats = #RRGGBB, #RRGGBBAA, (r, g, b)
+hook = draw(g)
+methods = camera, fill, rect, circle, line, polygon, text, sprite, frame
+color_formats = #RRGGBB, #RRGGBBAA, (r,g,b)
+screenshot = api["sys"]["screenshot"]("label")
 screenshot_path = app_data/<app>/files/<label>_<unix>.png
-canonical_screenshot_call = api["sys"]["screenshot"]("label")
 status = implemented
 
 [shortcuts]
@@ -109,14 +99,24 @@ aliases = delta, fps, overlap, held, pack, screen, logical_size, screenshot, now
 status = implemented
 
 [legacy]
-# 1.x-модули работают на рантайме 2.0, помечаются в журнале
-compat = AppBase, store_get, store_set, notify, file_*, make_sprite, ui, random_int, random_float
-log_mark = "API 1.x (legacy)"
+compat = AppBase, store_get, store_set, notify, file_*, make_sprite, anim_frame, random_*
+policy = need_api <= API_VERSION; api < (2,0) marked legacy in journal
+status = implemented
+
+[builtins_path]
+load_builtin = AppRegistry.load_builtin(name, register_fn, ..., os_ref=optional)
+disk_modules = apps/*.py via load_module
+system_apps = files, calc, editor, help, settings, terminal, logviewer, novastore
 status = implemented
 
 [tests]
 runner = tests/test_sandbox.py
-env_var = NOVAOS_PATH
-cover = static, eval, tilemap, permissions, crash_isolation, windows, verifier, loader, bus
 headless = SDL_VIDEODRIVER=dummy
+cover = permissions, memory, store/files, crash_isolation, legacy, hot-reload, bus, verifier
 status = implemented
+
+[planned]
+net_http = Ring3 stub + permission + whitelist
+profiles = light user profiles
+gamepad_multitouch = input namespace expansion
+status = planned

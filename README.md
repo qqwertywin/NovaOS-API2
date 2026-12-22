@@ -2,20 +2,22 @@
 
 Экспериментальная ОС на Python и `pygame` с песочницей уровня **Ring 3**, проверкой модулей через `ModuleVerifier` и спецификацией **App API 2.0**.
 
-**Автор:** [Nova Vanta / qqwertywin](https://github.com/qqwertywin)
+**Автор:** [Nova Vanta / qqwertywin](https://github.com/qqwertywin)  
+**Репозиторий:** https://github.com/qqwertywin/NovaOS-API2
 
-> Репозиторий относится к ветке **OS 1.4 / Python + pygame**. В черновиках проект также назывался `MiniOS`. Отдельная нативная ОС NovaOS на ASM / C++ / Rust разрабатывается независимо.
+Ветка **OS 1.4 / Python + pygame** входит в экосистему Nova Vanta. Отдельная нативная NovaOS на ASM / C / C++ разрабатывается независимо.
 
-## Структура репозитория
+## Структура
 
 | Путь | Назначение |
 |---|---|
-| [`nova_os.py`](nova_os.py) | Ядро ОС и среда выполнения приложений. Разрешение экрана: `960 × 600`. |
-| [`docs/api_conf.txt`](docs/api_conf.txt) | Спецификация App API 2.0 и статус её компонентов. |
-| [`docs/system.txt`](docs/system.txt) | Системная документация: загрузка, реестр, системные приложения и `boot.json`. |
+| [`novaos.py`](novaos.py) | Ядро ОС и среда выполнения приложений. Логическое разрешение: `960 × 600`. |
+| [`docs/api_conf.txt`](docs/api_conf.txt) | Контракт App API 2.0 и статус компонентов. |
+| [`docs/system.txt`](docs/system.txt) | Архитектура системы, загрузка модулей, builtin-приложения и `boot.json`. |
+| [`docs/version.txt`](docs/version.txt) | Версии, состав сборки, совместимость и журнал изменений. |
 | [`examples/test_app.txt`](examples/test_app.txt) | Пример приложения и smoke-тест песочницы. |
-| [`tests/test_sandbox.py`](tests/test_sandbox.py) | Автоматические тесты песочницы в headless-режиме. |
-| [`requirements.txt`](requirements.txt) | Python-зависимости проекта. |
+| [`tests/test_sandbox.py`](tests/test_sandbox.py) | Автотесты песочницы в headless-режиме. |
+| [`requirements.txt`](requirements.txt) | Python-зависимости: `pygame` и `numpy`. |
 | [`LICENSE`](LICENSE) | Текст лицензии MIT. |
 
 ## Быстрый старт
@@ -33,7 +35,7 @@ cd NovaOS-API2
 python3 -m pip install -r requirements.txt
 ```
 
-Проверенная конфигурация использует `pygame 2.6.1`. Если система запрещает глобальную установку пакетов, создайте виртуальное окружение:
+Проверенная конфигурация использует `pygame 2.6.1`. При запрещённой глобальной установке используйте виртуальное окружение:
 
 ```bash
 python3 -m venv .venv
@@ -44,38 +46,36 @@ python3 -m pip install -r requirements.txt
 ### 3. Проверка синтаксиса
 
 ```bash
-python3 -m py_compile nova_os.py
+python3 -m py_compile novaos.py
 ```
 
-Эта команда проверяет только синтаксис ядра. Она не гарантирует успешный запуск ОС или работу всех модулей.
+Команда проверяет синтаксис ядра, но не гарантирует запуск ОС или работу всех модулей.
 
-### 4. Запуск тестов песочницы
+### 4. Тесты песочницы
 
-Тесты не открывают окно и работают в headless-режиме:
+Тесты работают без окна в headless-режиме:
 
 ```bash
 SDL_VIDEODRIVER=dummy python3 tests/test_sandbox.py
 ```
 
-Если `nova_os.py` расположен в другом месте:
+Если ядро находится в другом месте:
 
 ```bash
-NOVAOS_PATH=/путь/nova_os.py SDL_VIDEODRIVER=dummy python3 tests/test_sandbox.py
+NOVAOS_PATH=/путь/novaos.py SDL_VIDEODRIVER=dummy python3 tests/test_sandbox.py
 ```
 
 Тесты используют временную папку и не изменяют существующие `fs.json` и `apps/`.
 
 ### 5. Запуск примера приложения
 
-Скопируйте пример в каталог приложений и запустите ядро:
-
 ```bash
 mkdir -p apps
 cp examples/test_app.txt apps/test_app.py
-python3 nova_os.py
+python3 novaos.py
 ```
 
-Для запуска самой ОС нужен экран; на сервере или в headless-среде окно не откроется.
+Для запуска самой ОС нужен экран; в headless-среде окно не откроется.
 
 ## App API 2.0
 
@@ -83,87 +83,75 @@ python3 nova_os.py
 
 ```python
 APP_INFO = {
-    "name": "Пример",
-    "version": "1.0",
+    "permissions": ["store", "notifications"],
     "api": (2, 0),
-    "permissions": [],
+    "version": "1.0",
 }
 
 
 def register(api):
-    class Demo(api["App"]):
-        def __init__(self):
-            api["App"].__init__(self, "Пример", 260, 120)
-            self.n = 0
+    held = api["held"]
 
-        def click(self, pos):
-            self.n += 1
+    class Game(api["App"]):
+        def start(self):
+            self.p = api["Actor"](100, 100, 30, 40)
+
+        def update(self, dt):
+            dt = api["delta"](dt)
+            self.p.move(
+                left=held("left"),
+                right=held("right"),
+                dt=dt,
+            )
 
         def draw(self, g):
-            g.fill("#1E1A22")
-            g.text("#F0E6DC", 16, 16, "Нажатий: " + str(self.n))
+            g.fill("#17251F")
+            self.p.draw(g)
 
-    return api["pack"]("Пример", Demo())
+    return api["pack"]("Game", Game())
 ```
 
-Полное описание модулей `store`, `files`, `phys`, `ui`, `gfx`, `sys` и других API находится в [`docs/api_conf.txt`](docs/api_conf.txt).
+Полный контракт доступен в [`docs/api_conf.txt`](docs/api_conf.txt).
 
-### Права приложения
+## Права приложений
 
 | Право | Назначение |
 |---|---|
-| `notifications` | Отправка системных уведомлений. |
-| `store` | Работа с постоянным хранилищем приложения. |
-| `filesystem.read` | Чтение файлов приложения. |
-| `filesystem.write` | Запись и изменение файлов приложения. |
+| `notifications` | Системные уведомления. |
+| `store` | Постоянное key-value хранилище приложения. |
+| `filesystem.read` | Чтение файлов из `app_data/<app>/files/`. |
+| `filesystem.write` | Запись, удаление и переименование файлов. |
 
-При отсутствии требуемого права системный метод возвращает ошибку `E602`.
+При отсутствии права системный метод завершается ошибкой `E602`.
 
-## Песочница и границы безопасности
+## Песочница
 
-### Реализованные ограничения
+- `ModuleVerifier` проверяет AST до выполнения модуля.
+- Небезопасные модули и вызовы блокируются до загрузки.
+- Используется ограниченный набор builtins.
+- Исключение в приложении переводит приложение в состояние `crashed` с кодом `E600`; ОС продолжает работать.
+- Watchdog сообщает предупреждение `E603`, но не прерывает бесконечный цикл.
+- Подпись модулей хранится в `apps/manifest.json` с SHA-256; модуль без действительной подписи или с изменённым содержимым не загружается с кодом `E606`.
 
-- Проверка исходника до выполнения через AST-анализ `ModuleVerifier`.
-- Запрещены `import`, `getattr`, `eval`, `exec`, `open`, атрибуты с префиксом `__`, кроме `__init__`, а также `format` и `format_map`.
-- Максимальный размер исходника модуля: 64 КБ.
-- Ограниченный набор `builtins` при выполнении модуля.
-- Проверка прав внутри системных методов.
-- Изоляция исключений приложений: падение переводит только приложение в состояние `crashed` с кодом `E600`.
-- Ограничения: до 64 КБ данных приложения, 3000 операций рисования за кадр, 20 событий в секунду и очередь до 200 событий.
-- Проверка подписи: `apps/manifest.json` хранит SHA-256 модулей. Модуль без действительной подписи или с изменённым содержимым не загружается с кодом `E606`.
+Песочница выполняется в одном процессе Python и не является границей безопасности операционной системы. На iOS и в Pythonista отдельный процесс приложения не создаётся.
 
-### Важные ограничения
+## Системные приложения
 
-- Песочница предназначена для отлова ошибок и случайного обхода API, но не является границей безопасности операционной системы.
-- Все приложения выполняются в одном процессе Python и могут взаимодействовать через объекты интерпретатора.
-- На iOS и в Pythonista отдельный процесс приложения не создаётся.
-- Бесконечный цикл в обработчике не прерывается. Watchdog только сообщает предупреждение `E603`.
+Через `AppRegistry.load_builtin()` загружаются:
 
-## Покрытие тестами
+`files`, `calc`, `editor`, `help`, `settings`, `terminal`, `logviewer`, `novastore`.
 
-[`tests/test_sandbox.py`](tests/test_sandbox.py) проверяет:
+## Документация
 
-- синтаксис исходника и отсутствие `import os` в ядре;
-- арифметику и защиту `safe_eval`;
-- столкновения и границы карты;
-- права и лимиты хранилища, файлов и уведомлений;
-- изоляцию исключений в обработчиках приложений;
-- окна, пользовательский `draw(g)` и лимит окон;
-- загрузку модулей и блокировку устаревших или запрещённых модулей;
-- шину событий и ограничение частоты;
-- проверку исходника через `ModuleVerifier`.
+- [`docs/api_conf.txt`](docs/api_conf.txt) — контракт App API 2.0.
+- [`docs/system.txt`](docs/system.txt) — ядро и загрузка модулей.
+- [`docs/version.txt`](docs/version.txt) — состав сборки и версии.
 
-Отдельно требуется ручная проверка реального экрана, звука, полноэкранного режима и iOS.
-
-## Статус и релизы
+## Статус и лицензия
 
 - **Версия App API:** `2.0`.
-- **Поддержка legacy API:** модули версии `1.x` загружаются в runtime 2.0 и помечаются в журнале.
+- **Версия OS:** `1.4`.
 - **Актуальный релиз:** [`v1.4-api2`](https://github.com/qqwertywin/NovaOS-API2/releases/tag/v1.4-api2).
-- **Связанные проекты:** [NovaOS-Sandbox-API-Experiment](https://github.com/qqwertywin/NovaOS-Sandbox-API-Experiment), [NVL2.0](https://github.com/qqwertywin/NVL2.0).
-
-## Лицензия
-
-Проект распространяется по лицензии MIT. Текст доступен в файле [`LICENSE`](LICENSE).
+- **Лицензия:** [MIT](LICENSE).
 
 Разработано [qqwertywin](https://github.com/qqwertywin) в рамках экосистемы **Nova Vanta**.

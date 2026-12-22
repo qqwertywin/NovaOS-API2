@@ -1,37 +1,107 @@
 ================================================================================
-  NovaOS — системная документация (system.txt)
-  Бренд: Nova Vanta / qqwertywin | OS 1.4 / API 2.0
+  NovaOS — system.txt
+  Brand: Nova Vanta / qqwertywin | OS 1.4 / API 2.0
+  Repo: https://github.com/qqwertywin/NovaOS-API2
 ================================================================================
 
 АРХИТЕКТУРА
 -----------
-- Один процесс (Python + pygame), логический буфер 960x600.
-- Ядро: journal, toast, EventBus, clipboard, panic.
-- Файловая система: JSON-дерево fs.json + sha256.
-- Компоненты: WindowManager, AppRegistry (apps/*.py, hot-reload), Display.
-- Ring 3 изоляция: Memory (~64 КБ), Access, safe_call, watchdog.
+• Один процесс: Python + pygame.
+• Логический canvas: 960 × 600; режимы stretch и fullscreen.
+• Kernel: journal, toast, EventBus, clipboard и panic.
+• FileSystem: JSON-дерево fs.json, контрольные суммы SHA-256 и резервная копия .bak.
+• WindowManager: окна, фокус, max_windows и layout wm.json.
+• AppRegistry: модули apps/*.py и встроенные приложения; поддержка hot-reload.
+• Display: перевод логических координат в окно и обратное отображение мыши.
+• Ring 3: Memory, Access, safe_call, watchdog и ModuleVerifier.
 
-ЗАГРУЗКА И ПРОВЕРКА МОДУЛЕЙ
----------------------------
-1. ModuleVerifier.check_source() до exec: запрещает import os/sys/socket/...,
-   eval, exec, open и аналогичные опасные вызовы.
-2. Проверка манифеста: APP_INFO["api"] &lt;= API_VERSION; legacy (1, x) помечается
-   в журнале.
-3. ModuleVerifier.check_entry() после register(api): ожидает имя и окно
-   (AppWindow / совместимый объект от api["pack"]). Ошибка -&gt; E606.
+ЗАГРУЗКА МОДУЛЕЙ
+----------------
+1. Проверить имя модуля и manifest SHA-256 либо dev_mode.
+2. Выполнить ModuleVerifier.check_source(src) до exec.
+3. Выполнить модуль с ограниченным набором SAFE_BUILTINS.
+4. Вызвать register(api) в блоке try/except.
+5. Выполнить ModuleVerifier.check_entry(entry): проверить имя и окно.
+6. Добавить окно через WindowManager и сохранить модуль в реестре.
 
-СИСТЕМНЫЕ ПРИЛОЖЕНИЯ (load_builtin)
-------------------------------------
-files, calc, editor, help, settings, terminal, logviewer, novastore
-(примечание: в старых логах мог встречаться алиас ministore).
+Ошибка загрузки записывается в journal с кодом E606. ОС продолжает работу.
 
-КОНФИГУРАЦИЯ (boot.json)
--------------------------
+ВСТРОЕННЫЕ ПРИЛОЖЕНИЯ
+---------------------
+Встроенные приложения загружаются через AppRegistry.load_builtin() и проверку check_entry:
+
+files · calc · editor · help · settings · terminal · logviewer · novastore
+
+Параметр os_ref передается только встроенным приложением. Disk-модули не получают прямой доступ к ядру.
+
+Initial bootloader загружает только OnScreenKeyboard. NovaOS.__init__ последовательно загружает все встроенные приложения, а затем выполняет registry.load_all().
+
+HOT-RELOAD
+----------
+NovaStore может установить, обновить или удалить модуль:
+
+• install/update: apps/<file> → registry.reload_module
+• remove: unload_module → обновление index и manifest
+
+Полная перезагрузка ОС не требуется.
+
+ЛОКАЛИЗАЦИЯ
+-----------
+• UI_LANG: ru или en.
+• Источник значения: boot.json.
+• tr(key) используется для меню, ярлыков, кнопок и системного интерфейса.
+• Settings → язык → rebuild_apps().
+
+ЗВУК
+----
+• AUDIO_ENABLED задается в boot.json.
+• api["audio"].beep и api["audio"].play воспроизводят простые тона.
+• Частота запросов ограничена.
+
+СКРИНШОТЫ
+---------
+Вызов:
+
+api["sys"]["screenshot"]("label")
+
+Результат:
+
+app_data/<app>/files/<label>_<unix>.png
+
+Каталоги создаются через pathlib. Ядро не использует import os.
+
+BOOT.JSON
+---------
 theme, show_fps, max_windows, fullscreen, window_w, window_h,
-ui_lang (ru|en), audio, dev_mode, auto_sign, watchdog_ms, log_level
+ui_lang, audio, dev_mode, auto_sign, watchdog_ms, log_level,
+boot_time, steps, os_name
 
-СКРИНШОТЫ И ОГРАНИЧЕНИЯ
-------------------------
-- Скриншоты: api["sys"]["screenshot"]("label") -&gt; app_data/&lt;app&gt;/files/
-- В ядре и модулях не использовать import os (для путей — pathlib).
-- Тесты в headless-среде: SDL_VIDEODRIVER=dummy.
+КОДЫ ОШИБОК
+-----------
+E600 PROC_CRASHED   — приложение завершилось с исключением.
+E601 MEM_LIMIT      — достигнут лимит памяти или данных.
+E602 MEM_ACCESS     — нет требуемого права приложения.
+E603 PROC_TIMEOUT   — watchdog обнаружил предупреждение.
+E604 PATH_DENIED    — недопустимый путь или имя.
+E605 WM_LIMIT       — достигнут лимит окон.
+E606 APP_MODULE     — ошибка модуля, verifier или подписи.
+
+ОГРАНИЧЕНИЯ
+-----------
+• Один процесс Python не обеспечивает изоляцию на уровне ОС.
+• Watchdog не прерывает бесконечный цикл и только фиксирует предупреждение в журнале.
+• iOS и Pythonista поддерживают Python, но ядро не использует import os.
+
+ТЕСТЫ
+-----
+SDL_VIDEODRIVER=dummy python3 tests/test_sandbox.py
+
+ОСНОВНЫЕ ФАЙЛЫ
+--------------
+novaos.py
+docs/api_conf.txt
+docs/system.txt
+docs/version.txt
+tests/test_sandbox.py
+
+Конец system.txt

@@ -2,8 +2,8 @@
 test_sandbox.py — проверка NovaOS на десктопе без окна и звука.
 
 Запуск:
-    python3 test_sandbox.py                 # nova_os.py рядом с тестом
-    NOVAOS_PATH=/путь/nova_os.py python3 test_sandbox.py
+    python3 test_sandbox.py                 # novaos.py рядом с тестом
+    NOVAOS_PATH=/путь/novaos.py python3 test_sandbox.py
 
 Тесты работают во временной папке (fs.json, apps/, kernel.log создаются там),
 реального экрана не открывают (SDL dummy).
@@ -19,7 +19,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 HERE = pathlib.Path(__file__).resolve().parent
-SRC_PATH = pathlib.Path(os.environ.get("NOVAOS_PATH", HERE.parent / "nova_os.py"))
+SRC_PATH = pathlib.Path(os.environ.get("NOVAOS_PATH", HERE.parent / "novaos.py"))
 
 NS = {"__name__": "novaos_under_test"}
 _STATE = {}
